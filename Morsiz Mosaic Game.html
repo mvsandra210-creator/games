@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Morsiz Mosaic Game — Multiplayer</title>
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<style>
+:root{
+  --bg:#0f1720; --panel:#0b1220; --muted:#9fb3c8; --accent:#7ee7c5;
+  --tile-bg:#111827; --tile-empty:#22303a; --tile-border:#151a1f;
+}
+body{
+  margin:0; font-family:Inter, system-ui, Arial, sans-serif;
+  background: linear-gradient(180deg,#071024 0%, #0e1b2a 100%);
+  color: #e6f0f6; -webkit-font-smoothing:antialiased;
+}
+header{padding:18px 22px; display:flex; gap:12px; align-items:center;}
+header h1{font-size:20px;margin:0;color:var(--accent)}
+.container{display:flex; gap:18px; padding:18px; flex-wrap:wrap; justify-content:center;}
+.panel{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+       border-radius:10px; padding:14px; box-shadow:0 6px 30px rgba(2,6,23,0.6);
+       min-width:300px;}
+.guide-panel{width:480px;}
+.play-panel{width:600px;}
+.controls {display:flex; gap:8px; flex-wrap:wrap; margin-top:12px;}
+button, .btn{background:#0f2230;border:1px solid rgba(255,255,255,0.04);
+      color:var(--muted); padding:8px 10px; border-radius:8px; cursor:pointer;}
+button:active{transform:translateY(1px)}
+.morse-display{height:40px; display:flex; align-items:center; gap:8px;}
+.morse-dot{width:10px;height:10px;border-radius:50%;background:var(--muted)}
+.morse-dash{width:22px;height:10px;border-radius:6px;background:var(--muted)}
+.grid-wrap{display:flex; gap:18px; align-items:center;}
+canvas{background:transparent; display:block; border-radius:6px;}
+.hint{color:var(--muted); margin-top:8px; min-height:20px}
+.small{font-size:13px;color:#9fb3c8}
+.kbd{background:#081220;padding:6px 8px;border-radius:6px;border:1px solid rgba(255,255,255,0.02)}
+.footer{padding:12px 22px; color:var(--muted); font-size:13px}
+.row {display:flex; gap:8px; align-items:center}
+.title {font-weight:600; color:#c7eef0}
+.block {width:18px;height:18px;border-radius:4px}
+.color-ind {display:inline-block;width:18px;height:18px;border-radius:4px;margin-left:6px}
+.stat {font-size:13px;color:var(--muted)}
+.chat-box {margin-top:12px; max-height:200px; overflow-y:auto; background:#081220; padding:12px; border-radius:12px; font-size:13px;}
+.chat-input {display:flex; gap:6px; margin-top:20px;}
+.chat-input input {flex:1; padding:6px 8px; border-radius:12px; border:none; background:#0b1220; color:#e6f0f6;}
+.chat-input button {padding:12px 20px; border-radius:12px; border:none; background:#06323c; color:#dff6ef; cursor:pointer;}
+</style>
+</head>
+<body>
+<header>
+  <h1>🎨 Morsiz Mosaic — Multiplayer Guided Creation</h1>
+  <div class="small">Guide → sends Morse / Builder → recreates the mosaic. Remote play enabled.</div>
+</header>
+
+<div class="container">
+  <!-- Guide / Player 1 -->
+  <div class="panel guide-panel">
+    <div class="title">Player 1 — Guide (sees target)</div>
+    <div style="margin-top:10px">
+      <canvas id="targetCanvas" width="320" height="320"></canvas>
+    </div>
+
+    <div style="margin-top:12px" class="small">Compose Morse to send commands:</div>
+    <div class="controls" style="margin-top:8px">
+      <button id="dotBtn">· (Dot)</button>
+      <button id="dashBtn">– (Dash)</button>
+      <button id="clearMorseBtn">Clear</button>
+      <button id="sendBtn" style="background:linear-gradient(90deg,#0e2b34,#06323c); color:#dff6ef">Send</button>
+      <button id="leaderBtn" style="margin-top:8px">Show Leaderboard</button>
+      <label style="display:flex;align-items:center;gap:6px;margin-left:auto" class="small">
+        <input type="checkbox" id="blindGuide"/> <span style="margin-left:6px">Blind mode</span>
+      </label>
+    </div>
+
+    <div style="margin-top:8px" class="morse-display" id="morseDisplay"></div>
+    <div class="hint" id="decodedHint">Decoded: <span id="decodedText">—</span></div>
+
+    <div style="margin-top:8px" class="small">Morse legend (commands): U=..-  D=-..  L=.-..  R=.-.  P=.--.  C=-.-.  E=.</div>
+
+    <div style="margin-top:12px" class="row">
+      <div>
+        <div class="small">Colors (Guide can visually choose what Builder should use)</div>
+        <div style="display:flex; gap:8px; margin-top:8px">
+          <div class="block" id="color0" style="background:#8dd3c7"></div>
+          <div class="block" id="color1" style="background:#ffb3ba"></div>
+          <div class="block" id="color2" style="background:#c7ceff"></div>
+          <div class="block" id="color3" style="background:#fffac8"></div>
+        </div>
+      </div>
+      <div style="margin-left:auto" class="stat">
+        Level: <strong id="levelLabel">1</strong><br>
+        Tiles to match: <strong id="tilesTotal">--</strong>
+      </div>
+    </div>
+
+    <div style="margin-top:12px" class="small">
+      Tip: Compose dot/dash sequences to form letters (commands). Press Send to transmit. Blind mode hides decoded letter.
+    </div>
+
+    <div style="margin-top:12px">
+      <label class="small"><input type="checkbox" id="bgMusicToggle"/> <span>Toggle Background Music</span></label>
+    </div>
+
+    <div style="margin-top:12px" class="chat-box" id="chatBoxGuide"></div>
+    <div class="chat-input">
+      <input id="chatInputGuide" placeholder="Type a hint..." />
+      <button id="chatSendGuide">Send</button>
+    </div>
+  </div>
+
+  <!-- Play / Player 2 -->
+  <div class="panel play-panel">
+    <div class="title">Player 2 — Builder</div>
+    <div style="margin-top:10px" class="small">Arrow keys: move, Space: place, Q: cycle color, X: erase. Auto-apply guide commands.</div>
+
+    <div style="margin-top:12px" class="grid-wrap">
+      <canvas id="playerCanvas" width="480" height="480"></canvas>
+      <div style="min-width:120px">
+        <div class="small">Current Cursor Color</div>
+        <div class="color-ind" id="currentColor" style="background:#8dd3c7; margin-top:8px"></div>
+
+        <div style="margin-top:12px" class="row">
+          <label class="small"><input type="checkbox" id="autoApply" checked/> <span style="margin-left:8px">Auto-Apply</span></label>
+        </div>
+
+        <div style="margin-top:12px">
+          <div class="small">Decoded command (last):</div>
+          <div style="margin-top:6px" id="lastCommand" class="stat">—</div>
+        </div>
+
+        <div style="margin-top:12px">
+          <button id="resetBtn">Reset Builder</button>
+          <button id="newLevelBtn" style="margin-left:8px">New Pattern</button>
+        </div>
+
+        <div style="margin-top:12px" class="small">
+          Controls summary:<br>
+          <div class="kbd">Arrows</div> move • <div class="kbd">Space</div> place • <div class="kbd">Q</div> cycle color • <div class="kbd">X</div> erase
+        </div>
+
+        <div style="margin-top:12px" class="chat-box" id="chatBoxBuilder"></div>
+        <div class="chat-input">
+          <input id="chatInputBuilder" placeholder="Type a hint..." />
+          <button id="chatSendBuilder">Send</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="footer">Built for Stress Relief App — prototype Morse-guided multiplayer mosaic.</div>
+
+<!-- Firebase SDK -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+
+<script>
+/* ===============================
+   Multiplayer Mosaic + Music + Chat
+   =============================== */
+
+//////////////////////
+// --- FIREBASE --- //
+//////////////////////
+const firebaseConfig = {
+  apiKey: "YOUR_API_KEY",
+  authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+  databaseURL: "https://YOUR_PROJECT_ID.firebaseio.com",
+  projectId: "YOUR_PROJECT_ID",
+  storageBucket: "YOUR_PROJECT_ID.appspot.com",
+  messagingSenderId: "SENDER_ID",
+  appId: "APP_ID"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+const gameRoom = 'room1'; // all players share same room for demo
+
+//////////////////////
+// --- CONFIG --- //
+//////////////////////
+const GRID_SIZE = 8;
+const TILE_PIX = 56;
+const COLORS = ['#8dd3c7','#ffb3ba','#c7ceff','#fffac8'];
+const TARGET_PATTERNS = [
+  [[ -1, -1, 0, 0, 0, 0, -1, -1 ],[ -1, 0, 0, 0, 0, 0, 0, -1 ],[ 0, 0, 1, 1, 1, 1, 0, 0 ],[ 0, 1, 1, 2, 2, 1, 1, 0 ],[ 0, 1, 2, 2, 2, 2, 1, 0 ],[ 0, 1, 1, 2, 2, 1, 1, 0 ],[ -1, 0, 0, 1, 1, 0, 0, -1 ],[ -1, -1, 0, 0, 0, 0, -1, -1 ]],
+  [[ -1,-1,-1,2,2,-1,-1,-1],[ -1,-1,2,2,2,2,-1,-1],[ -1,2,2,0,0,2,2,-1],[ 2,2,0,0,0,0,2,2],[ 2,2,0,0,0,0,2,2],[ -1,2,2,0,0,2,2,-1],[ -1,-1,2,2,2,2,-1,-1],[ -1,-1,-1,2,2,-1,-1,-1]],
+  [[ -1,-1,3,3,3,3,-1,-1],[ -1,3,3,3,3,3,3,-1],[ 3,3,3,1,1,3,3,3],[ 3,3,1,1,1,1,3,3],[ 3,3,1,1,1,1,3,3],[ 3,3,3,1,1,3,3,3],[ -1,3,3,3,3,3,3,-1],[ -1,-1,3,3,3,3,-1,-1]]
+];
+let levelIndex=0;
+
+const MORSE_MAP = {'A':'.-','B':'-...','C':'-.-.','D':'-..','E':'.','F':'..-.','G':'--.','H':'....','I':'..','J':'.---','K':'-.-','L':'.-..','M':'--','N':'-.','O':'---','P':'.--.','Q':'--.-','R':'.-.','S':'...','T':'-','U':'..-','V':'...-','W':'.--','X':'-..-','Y':'-.--','Z':'--..'};
+const MORSE_REV = {}; for(const k in MORSE_MAP) MORSE_REV[MORSE_MAP[k]]=k;
+const COMMANDS={'U':'MOVE_UP','D':'MOVE_DOWN','L':'MOVE_LEFT','R':'MOVE_RIGHT','P':'PLACE','C':'CYCLE_COLOR','E':'ERASE'};
+const ALLOWED_LETTERS=['U','D','L','R','P','C','E'];
+
+//////////////////////
+// --- STATE --- //
+//////////////////////
+let targetGrid=[], playerGrid=[], cursor={x:0,y:0}, currentColorIdx=0, autoApply=true, morseBuffer="", lastDecoded=null;
+
+//////////////////////
+// --- CANVAS --- //
+//////////////////////
+const targetCanvas=document.getElementById('targetCanvas'), tctx=targetCanvas.getContext('2d');
+const playerCanvas=document.getElementById('playerCanvas'), pctx=playerCanvas.getContext('2d');
+targetCanvas.width=GRID_SIZE*TILE_PIX; targetCanvas.height=GRID_SIZE*TILE_PIX;
+playerCanvas.width=GRID_SIZE*TILE_PIX; playerCanvas.height=GRID_SIZE*TILE_PIX;
+
+//////////////////////
+// --- UI --- //
+//////////////////////
+const dotBtn=document.getElementById('dotBtn'), dashBtn=document.getElementById('dashBtn'),
+      clearMorseBtn=document.getElementById('clearMorseBtn'), sendBtn=document.getElementById('sendBtn'),
+      morseDisplay=document.getElementById('morseDisplay'), decodedTextEl=document.getElementById('decodedText'),
+      lastCommandEl=document.getElementById('lastCommand'), autoApplyCheckbox=document.getElementById('autoApply'),
+      currentColorEl=document.getElementById('currentColor'), resetBtn=document.getElementById('resetBtn'),
+      newLevelBtn=document.getElementById('newLevelBtn'), blindGuideCheckbox=document.getElementById('blindGuide'),
+      levelLabel=document.getElementById('levelLabel'), tilesTotalEl=document.getElementById('tilesTotal'),
+      bgMusicToggle=document.getElementById('bgMusicToggle'),
+      chatBoxGuide=document.getElementById('chatBoxGuide'), chatBoxBuilder=document.getElementById('chatBoxBuilder'),
+      chatInputGuide=document.getElementById('chatInputGuide'), chatSendGuide=document.getElementById('chatSendGuide'),
+      chatInputBuilder=document.getElementById('chatInputBuilder'), chatSendBuilder=document.getElementById('chatSendBuilder');
+
+//////////////////////
+// --- AUDIO --- //
+//////////////////////
+const bgAudio=new Audio('https://cdn.pixabay.com/audio/2021/08/08/audio_3ad5ef6c90.mp3'); // royalty free background
+bgAudio.loop=true;
+bgMusicToggle.addEventListener('change',()=>{bgMusicToggle.checked?bgAudio.play():bgAudio.pause();});
+function playTone(freq=440,time=0.12){
+  const a=new (window.AudioContext||window.webkitAudioContext)();
+  const o=a.createOscillator(); const g=a.createGain();
+  o.type='sine'; o.frequency.setValueAtTime(freq,a.currentTime);
+  g.gain.setValueAtTime(0.0001,a.currentTime); g.gain.exponentialRampToValueAtTime(0.12,a.currentTime+0.01);
+  o.connect(g); g.connect(a.destination);
+  o.start(); g.gain.exponentialRampToValueAtTime(0.0001,a.currentTime+time); o.stop(a.currentTime+time+0.02);
+}
+
+function playSuccessVariation(){
+  const freqs=[440,520,600,680]; freqs.forEach((f,i)=>setTimeout(()=>playTone(f,0.12),i*100));
+}
+
+//////////////////////
+// --- LEVEL --- //
+//////////////////////
+function loadLevel(idx){
+  levelIndex=idx%TARGET_PATTERNS.length;
+  targetGrid=JSON.parse(JSON.stringify(TARGET_PATTERNS[levelIndex]));
+  playerGrid=Array.from({length:GRID_SIZE},()=>Array(GRID_SIZE).fill(-1));
+  cursor={x:0,y:0}; currentColorIdx=0; lastDecoded=null; morseBuffer="";
+  drawAll(); updateUI();
+  let total=0; for(let r=0;r<GRID_SIZE;r++) for(let c=0;c<GRID_SIZE;c++) if(targetGrid[r][c]!==-1) total++;
+  tilesTotalEl.textContent=total; levelLabel.textContent=levelIndex+1;
+}
+function nextLevel(){ loadLevel(levelIndex+1); }
+
+//////////////////////
+// --- DRAW --- //
+//////////////////////
+function roundRect(ctx,x,y,w,h,r,fill,stroke){if(typeof stroke==='undefined') stroke=true;if(typeof r==='undefined') r=5;ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();if(fill) ctx.fill();if(stroke) ctx.stroke();}
+function drawGridOn(ctx,grid,showCursor=false){
+  ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height);
+  for(let r=0;r<GRID_SIZE;r++) for(let c=0;c<GRID_SIZE;c++){
+    const x=c*TILE_PIX, y=r*TILE_PIX, v=grid[r][c];
+    ctx.fillStyle='rgba(255,255,255,0.02)'; ctx.fillRect(x+4,y+4,TILE_PIX-8,TILE_PIX-8);
+    if(v===-1){ ctx.fillStyle='#152126'; ctx.fillRect(x+6,y+6,TILE_PIX-12,TILE_PIX-12); }
+    else{ ctx.fillStyle=COLORS[v%COLORS.length]; roundRect(ctx,x+6,y+6,TILE_PIX-12,TILE_PIX-12,6,true,false);
+           ctx.save(); ctx.globalAlpha=0.14; ctx.fillStyle=COLORS[v%COLORS.length]; ctx.fillRect(x+4,y+4,TILE_PIX-8,TILE_PIX-8); ctx.restore();}
+    ctx.strokeStyle='rgba(255,255,255,0.03)'; ctx.lineWidth=1; ctx.strokeRect(x+6,y+6,TILE_PIX-12,TILE_PIX-12);
+  }
+  if(showCursor){const cx=cursor.x*TILE_PIX, cy=cursor.y*TILE_PIX; ctx.strokeStyle='#fff3'; ctx.lineWidth=3; ctx.strokeRect(cx+4,cy+4,TILE_PIX-8,TILE_PIX-8);}
+}
+function drawAll(){
+  if(blindGuideCheckbox.checked){
+    const sil=targetGrid.map(row=>row.map(v=>v===-1?-1:0));
+    drawGridOn(tctx,sil,false);
+  } else drawGridOn(tctx,targetGrid,false);
+  drawGridOn(pctx,playerGrid,true);
+  currentColorEl.style.background=COLORS[currentColorIdx];
+}
+
+//////////////////////
+// --- UI UPDATE --- //
+//////////////////////
+function updateUI(){
+  morseDisplay.innerHTML='';
+  for(const ch of morseBuffer){
+    const el=document.createElement('div'); el.style.display='inline-block'; el.style.marginRight='6px';
+    if(ch=='.'){ el.className='morse-dot'; el.style.background='#e0f7f1'; el.style.width='10px'; el.style.height='10px'; el.style.borderRadius='50%'; }
+    else{ el.className='morse-dash'; el.style.background='#e0f7f1'; el.style.width='22px'; el.style.height='10px'; el.style.borderRadius='6px'; }
+    morseDisplay.appendChild(el);
+  }
+  decodedTextEl.textContent=lastDecoded?lastDecoded.letter:'—';
+  lastCommandEl.textContent=lastDecoded?(lastDecoded.letter+' → '+(lastDecoded.command||'UNKNOWN')):'—';
+  currentColorEl.style.background=COLORS[currentColorIdx];
+}
+
+//////////////////////
+// --- COMMANDS --- //
+//////////////////////
+function decodeMorse(seq){ return MORSE_REV[seq]||null; }
+function letterToCommand(letter){if(!letter) return null; letter=letter.toUpperCase(); return ALLOWED_LETTERS.includes(letter)?COMMANDS[letter]:null;}
+function applyCommand(cmd,auto=false){if(!cmd) return;
+  lastDecoded={letter:Object.keys(COMMANDS).find(l=>COMMANDS[l]===cmd)||'?', command:cmd}; updateUI();
+  switch(cmd){
+    case 'MOVE_UP': cursor.y=Math.max(0,cursor.y-1); break;
+    case 'MOVE_DOWN': cursor.y=Math.min(GRID_SIZE-1,cursor.y+1); break;
+    case 'MOVE_LEFT': cursor.x=Math.max(0,cursor.x-1); break;
+    case 'MOVE_RIGHT': cursor.x=Math.min(GRID_SIZE-1,cursor.x+1); break;
+    case 'PLACE': playerGrid[cursor.y][cursor.x]=currentColorIdx; playTone(520,0.12); break;
+    case 'ERASE': playerGrid[cursor.y][cursor.x]=-1; playTone(180,0.12); break;
+    case 'CYCLE_COLOR': currentColorIdx=(currentColorIdx+1)%COLORS.length; playTone(360,0.08); break;
+  }
+  drawAll(); checkCompletion(); pushGridRemote();
+}
+
+function checkCompletion(){
+  let ok=true, matched=0, need=0;
+  for(let r=0;r<GRID_SIZE;r++) for(let c=0;c<GRID_SIZE;c++){
+    const t=targetGrid[r][c]; if(t!==-1){need++; if(playerGrid[r][c]===t) matched++; else ok=false;}
+  }
+  if(matched===need && need>0){
+    setTimeout(()=>{ playSuccessVariation(); alert('Level complete! 🎉'); nextLevel(); pushGridRemote(); },120);
+  }
+}
+
+//////////////////////
+// --- EVENTS --- //
+//////////////////////
+dotBtn.addEventListener('click',()=>{morseBuffer+='.'; updateUI(); playTone(600,0.06);});
+dashBtn.addEventListener('click',()=>{morseBuffer+='-'; updateUI(); playTone(320,0.14);});
+clearMorseBtn.addEventListener('click',()=>{morseBuffer=''; updateUI();});
+sendBtn.addEventListener('click',()=>{
+  if(!morseBuffer) return;
+  const letter=decodeMorse(morseBuffer);
+  if(letter && ALLOWED_LETTERS.includes(letter)){
+    const cmd=letterToCommand(letter);
+    lastDecoded={letter, command:cmd};
+    if(!blindGuideCheckbox.checked) decodedTextEl.textContent=letter; else decodedTextEl.textContent='—';
+    if(autoApplyCheckbox.checked && cmd) setTimeout(()=> applyCommand(cmd,true),140);
+    updateUI();
+  } else { lastDecoded={letter:letter||null, command:null}; updateUI(); playTone(120,0.16);}
+  morseBuffer=""; updateUI();
+});
+autoApplyCheckbox.addEventListener('change',()=>autoApply=autoApplyCheckbox.checked);
+resetBtn.addEventListener('click',()=>{playerGrid=Array.from({length:GRID_SIZE},()=>Array(GRID_SIZE).fill(-1)); cursor={x:0,y:0}; currentColorIdx=0; drawAll(); pushGridRemote();});
+newLevelBtn.addEventListener('click',()=> nextLevel());
+
+blindGuideCheckbox.addEventListener('change',()=> drawAll());
+
+// Keyboard controls
+document.addEventListener('keydown',(e)=>{
+  if(e.key==='ArrowUp'){ cursor.y=Math.max(0,cursor.y-1); drawAll(); }
+  if(e.key==='ArrowDown'){ cursor.y=Math.min(GRID_SIZE-1,cursor.y+1); drawAll(); }
+  if(e.key==='ArrowLeft'){ cursor.x=Math.max(0,cursor.x-1); drawAll(); }
+  if(e.key==='ArrowRight'){ cursor.x=Math.min(GRID_SIZE-1,cursor.x+1); drawAll(); }
+  if(e.key===' '){playerGrid[cursor.y][cursor.x]=currentColorIdx; playTone(520,0.12); drawAll(); checkCompletion(); e.preventDefault();}
+  if(e.key.toLowerCase()==='q'){currentColorIdx=(currentColorIdx+1)%COLORS.length; currentColorEl.style.background=COLORS[currentColorIdx]; playTone(360,0.08);}
+  if(e.key.toLowerCase()==='x'){playerGrid[cursor.y][cursor.x]=-1; playTone(180,0.12); drawAll();}
+});
+
+//////////////////////
+// --- REMOTE --- //
+//////////////////////
+function pushGridRemote(){ db.ref(gameRoom+'/playerGrid').set({grid:playerGrid, cursor, color:currentColorIdx}); }
+db.ref(gameRoom+'/playerGrid').on('value',snapshot=>{
+  const val=snapshot.val(); if(val){playerGrid=val.grid; cursor=val.cursor; currentColorIdx=val.color; drawAll();}
+});
+
+//////////////////////
+// --- CHAT --- //
+//////////////////////
+function sendChat(player){ 
+  const input=player==='guide'?chatInputGuide:chatInputBuilder; 
+  const msg=input.value.trim(); if(!msg) return; 
+  db.ref(gameRoom+'/chat').push({player,msg,timestamp:Date.now()}); input.value=''; 
+}
+chatSendGuide.addEventListener('click',()=>sendChat('guide'));
+chatSendBuilder.addEventListener('click',()=>sendChat('builder'));
+db.ref(gameRoom+'/chat').on('child_added',snapshot=>{
+  const {player,msg}=snapshot.val();
+  const el=document.createElement('div'); el.textContent=`${player}: ${msg}`;
+  if(player==='guide') chatBoxGuide.appendChild(el); else chatBoxBuilder.appendChild(el);
+  chatBoxGuide.scrollTop=chatBoxGuide.scrollHeight;
+  chatBoxBuilder.scrollTop=chatBoxBuilder.scrollHeight;
+});
+
+//////////////////////
+// --- INIT --- //
+//////////////////////
+loadLevel(0); updateUI(); drawAll();
+
+</script>
+</body>
+</html>

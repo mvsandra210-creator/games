@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Emotion Story Mode Game</title>
+<style>
+body {
+    font-family: "Comic Sans MS", sans-serif;
+    background: #f0f9ff;
+    margin: 0;
+    padding: 0;
+}
+
+h1 {
+    color: #0077b6;
+    text-align: center;
+    margin-top: 20px;
+}
+
+#mainContainer {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    margin-top: 30px;
+    gap: 40px;
+    flex-wrap: wrap;
+}
+
+/* LEFT: Story Area */
+#storyArea {
+    max-width: 450px;
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+}
+
+/* RIGHT: Emoji / Avatar Area */
+#emojiArea {
+    width: 200px;
+    background: #fff8dc;
+    border-radius: 15px;
+    border: 3px solid #d84315;
+    padding: 20px;
+    text-align: center;
+    box-shadow: 3px 3px 10px rgba(0,0,0,0.1);
+}
+
+/* Story Elements */
+#story {
+    font-size: 20px;
+    color: #333;
+}
+
+#choices {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.choiceBtn {
+    padding: 10px;
+    font-size: 18px;
+    border-radius: 10px;
+    border: none;
+    cursor: pointer;
+    background: #0077b6;
+    color: white;
+    transition: background 0.3s;
+}
+
+.choiceBtn:hover {
+    background: #023e8a;
+}
+
+#result {
+    font-size: 18px;
+    margin-top: 10px;
+    height: 25px;
+}
+
+#score {
+    margin-top: 10px;
+    font-size: 20px;
+    color: #006400;
+}
+
+#nextBtn {
+    margin-top: 15px;
+    padding: 10px 20px;
+    font-size: 16px;
+    background: #ff9800;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    display: none;
+}
+
+#timer {
+    font-size: 18px;
+    color: #d84315;
+    margin-top: 5px;
+}
+
+/* Emoji Box */
+.avatar {
+    width: 150px;
+    height: 150px;
+    border-radius: 50%;
+    margin: 0 auto 20px auto;
+    background: #ffe0b2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 50px;
+}
+</style>
+</head>
+<body>
+
+<h1>🌟 Emotion Story Mode 🌟</h1>
+
+<div id="mainContainer">
+    <!-- LEFT: Story + Choices -->
+    <div id="storyArea">
+        <div id="story">Story will appear here...</div>
+        <div id="choices"></div>
+        <div id="result"></div>
+        <div id="timer"></div>
+        <button id="nextBtn">Next Story ➡️</button>
+        <div id="score">⭐ Stars: 0</div>
+    </div>
+
+    <!-- RIGHT: Emoji Box -->
+    <div id="emojiArea">
+        <div class="avatar" id="avatar">😡</div>
+        <div id="dailyStreak"><strong>🔥 Daily Streak: <span id="dailyReward">0</span> 🔥</strong></div>
+    </div>
+</div>
+
+<script>
+// ----- STORY MODE -----
+const stories = [
+    { text: "Sam is angry because his toy car broke.", avatar: "😡", choices: [ { text: "Play music 🎶", correct: true }, { text: "Break more toys 💢", correct: false }, { text: "Take deep breath 🌬️", correct: true } ] },
+    { text: "Lily feels sad because her best friend didn’t talk to her.", avatar: "😢", choices: [ { text: "Hug her 🤗", correct: true }, { text: "Tease her 😈", correct: false }, { text: "Tell her to play with someone else", correct: false } ] },
+    { text: "Ravi is stressed before his exam.", avatar: "😰", choices: [ { text: "Throw the book 📚❌", correct: false }, { text: "Talk to a friend 🗣️", correct: true }, { text: "Take deep breaths 🌬️", correct: true } ] },
+    { text: "Aarav feels anxious because he lost in a sports match.", avatar: "😟", choices: [ { text: "Encourage him 💪", correct: true }, { text: "Laugh at him 😂", correct: false }, { text: "Say it’s okay to try again 👍", correct: true } ] }
+];
+
+let currentStory = 0;
+let stars = 0;
+let timer;
+let timeLeft = 15;
+
+const avatar = document.getElementById("avatar");
+const storyText = document.getElementById("story");
+const choicesDiv = document.getElementById("choices");
+const resultDiv = document.getElementById("result");
+const scoreDiv = document.getElementById("score");
+const nextBtn = document.getElementById("nextBtn");
+const timerDiv = document.getElementById("timer");
+const dailyRewardSpan = document.getElementById("dailyReward");
+
+// ---- Daily Streak ----
+let lastPlay = localStorage.getItem("lastPlay");
+let streak = parseInt(localStorage.getItem("streak")) || 0;
+const today = new Date().toDateString();
+
+if(lastPlay === today){
+    // Already played today, streak unchanged
+}else{
+    if(lastPlay === new Date(Date.now()-86400000).toDateString()){
+        streak++;
+    }else{
+        streak = 1;
+    }
+    localStorage.setItem("streak", streak);
+    localStorage.setItem("lastPlay", today);
+    stars += streak; // reward stars
+    scoreDiv.textContent = `⭐ Stars: ${stars}`;
+}
+dailyRewardSpan.textContent = streak;
+
+// ----- Load Story -----
+function loadStory() {
+    clearInterval(timer);
+    timeLeft = 15 - currentStory * 2;
+    if(timeLeft < 7) timeLeft = 7;
+    timerDiv.textContent = `⏳ Time: ${timeLeft}s`;
+
+    const story = stories[currentStory];
+    avatar.textContent = story.avatar;
+    storyText.textContent = story.text;
+    choicesDiv.innerHTML = "";
+    resultDiv.textContent = "";
+    nextBtn.style.display = "none";
+
+    story.choices.forEach(choice => {
+        const btn = document.createElement("button");
+        btn.className = "choiceBtn";
+        btn.textContent = choice.text;
+        btn.onclick = () => checkAnswer(choice.correct);
+        choicesDiv.appendChild(btn);
+    });
+
+    timer = setInterval(() => {
+        timeLeft--;
+        timerDiv.textContent = `⏳ Time: ${timeLeft}s`;
+        if(timeLeft <= 0){
+            clearInterval(timer);
+            resultDiv.textContent = "⌛ Time’s up!";
+            nextBtn.style.display = "block";
+        }
+    }, 1000);
+}
+
+function checkAnswer(isCorrect){
+    clearInterval(timer);
+    if(isCorrect){
+        resultDiv.textContent = "✅ Correct!";
+        stars++;
+        avatar.textContent = "😊";
+    }else{
+        resultDiv.textContent = "❌ Wrong choice!";
+        avatar.textContent = "😭";
+    }
+    scoreDiv.textContent = `⭐ Stars: ${stars}`;
+    nextBtn.style.display = "block";
+}
+
+nextBtn.addEventListener("click", ()=>{
+    currentStory++;
+    if(currentStory < stories.length){
+        loadStory();
+    }else{
+        storyText.textContent = "🎉 Congratulations! You completed all stories!";
+        choicesDiv.innerHTML = "";
+        avatar.textContent = "🥳";
+        timerDiv.textContent = "";
+        nextBtn.style.display = "none";
+    }
+});
+
+loadStory();
+</script>
+</body>
+</html>

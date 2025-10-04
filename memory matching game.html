@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Memory Game with Funny Character</title>
+<style>
+body {
+    font-family: Arial, sans-serif;
+    background: #e0f7fa;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-direction: column;
+    height: 100vh;
+    margin: 0;
+}
+
+h1 {
+    color: #00796b;
+}
+
+#game {
+    display: grid;
+    grid-template-columns: repeat(4, 80px);
+    grid-gap: 10px;
+    margin-top: 20px;
+}
+
+.card {
+    width: 80px;
+    height: 80px;
+    background: #4db6ac;
+    border-radius: 10px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 36px;
+    color: transparent;
+    cursor: pointer;
+    transition: transform 0.3s, background 0.3s;
+    user-select: none;
+}
+
+.card.flipped {
+    background: #fff;
+    color: #00796b;
+    transform: rotateY(180deg);
+}
+
+button {
+    margin-top: 20px;
+    padding: 10px 20px;
+    font-size: 16px;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    background-color: #00796b;
+    color: white;
+    transition: 0.3s;
+}
+
+button:hover { background-color: #004d40; }
+
+#score, #level, #timer {
+    margin-top: 10px;
+    font-size: 18px;
+    color: #004d40;
+}
+
+#completionMessage {
+    margin-top: 20px;
+    font-size: 22px;
+    color: #f57c00;
+    display: none;
+    animation: fadeIn 1s ease forwards;
+}
+
+@keyframes fadeIn { from {opacity: 0;} to {opacity: 1;} }
+
+/* Funny Guy Character */
+#funnyGuy {
+    position: fixed;
+    bottom: -500px;
+    right: 20px;
+    width: 140px;
+    height: 320px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    transition: bottom 1s ease;
+    z-index: 1000;
+}
+
+#funnyGuy.show { bottom: 20px; }
+
+/* Head */
+.character-head {
+    width: 120px;
+    height: 140px;
+    background: #ffe0b2;
+    border-radius: 50%;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* Eyes */
+.eye {
+    width: 20px;
+    height: 20px;
+    background: #000;
+    border-radius: 50%;
+    position: absolute;
+    top: 55px;
+    animation: blink 4s infinite;
+}
+.eye.left { left: 30px; }
+.eye.right { right: 30px; }
+
+@keyframes blink {
+  0%, 97%, 100% { height: 20px; }
+  98%, 99% { height: 2px; }
+}
+
+/* Eyebrows */
+.eyebrow {
+  width: 30px;
+  height: 5px;
+  background: #654321;
+  position: absolute;
+  top: 40px;
+}
+.eyebrow.left { left: 25px; transform: rotate(-10deg); }
+.eyebrow.right { right: 25px; transform: rotate(10deg); }
+
+/* Nose */
+.nose {
+  width: 12px;
+  height: 20px;
+  background: #ffcc99;
+  position: absolute;
+  top: 75px;
+  border-radius: 50%;
+}
+
+/* Mouth */
+.mouth {
+  width: 50px;
+  height: 20px;
+  background: #d32f2f;
+  border-radius: 0 0 25px 25px;
+  position: absolute;
+  bottom: 30px;
+  animation: talk 1s infinite alternate;
+}
+
+@keyframes talk {
+  0% { height: 15px; }
+  50% { height: 25px; }
+  100% { height: 15px; }
+}
+
+/* Ears */
+.ear {
+  width: 20px;
+  height: 40px;
+  background: #ffe0b2;
+  border-radius: 50%;
+  position: absolute;
+  top: 50px;
+}
+.ear.left { left: -20px; }
+.ear.right { right: -20px; }
+
+/* Body */
+.character-body {
+  width: 80px;
+  height: 140px;
+  background: #e53935; /* red shirt */
+  border-radius: 40px 40px 20px 20px;
+  position: relative;
+  margin-top: -10px;
+}
+
+/* Arms */
+.arm {
+  width: 15px;
+  height: 60px;
+  background: #ffe0b2;
+  position: absolute;
+  top: 20px;
+  border-radius: 10px;
+  transform-origin: top center;
+}
+.arm.left { left: -20px; animation: wave 1s infinite alternate; }
+.arm.right { right: -20px; transform: rotate(-60deg); }
+
+/* Legs */
+.leg {
+  width: 20px;
+  height: 70px;
+  background: purple;
+  position: absolute;
+  bottom: -70px;
+  border-radius: 10px;
+}
+.leg.left { left: 10px; }
+.leg.right { right: 10px; }
+
+@keyframes wave {
+  0% { transform: rotate(0deg); }
+  50% { transform: rotate(25deg); }
+  100% { transform: rotate(-25deg); }
+}
+
+/* Speech bubble */
+#speech-bubble {
+  background: #fff3e0;
+  border: 2px solid #ff9800;
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-size: 16px;
+  color: #d84315;
+  margin-top: 10px;
+  opacity: 0;
+  transform: translateY(20px);
+  transition: opacity 0.5s, transform 0.5s;
+}
+#funnyGuy.show #speech-bubble {
+  opacity: 1;
+  transform: translateY(0);
+}
+</style>
+</head>
+<body>
+
+<h1>Memory Matching Game</h1>
+<div id="game"></div>
+<button id="resetBtn">Reset Game</button>
+<div id="level">Level: 1</div>
+<div id="score">Matches: 0</div>
+<div id="timer">Time Left: 60s</div>
+<div id="completionMessage">🎉 Level Complete! 🎉</div>
+
+<!-- Funny Guy Character -->
+<div id="funnyGuy">
+  <div class="character-head">
+    <div class="ear left"></div>
+    <div class="ear right"></div>
+    <div class="eye left"></div>
+    <div class="eye right"></div>
+    <div class="eyebrow left"></div>
+    <div class="eyebrow right"></div>
+    <div class="nose"></div>
+    <div class="mouth"></div>
+  </div>
+  <div class="character-body">
+    <div class="arm left"></div>
+    <div class="arm right"></div>
+    <div class="leg left"></div>
+    <div class="leg right"></div>
+  </div>
+  <div id="speech-bubble">😅 "Oops! Time's up!"</div>
+</div>
+
+<!-- Sounds -->
+<audio id="flipSound" src="flip.mp3"></audio>
+<audio id="matchSound" src="match.mp3"></audio>
+<audio id="failSound" src="fail.mp3"></audio>
+
+<script>
+const gameContainer = document.getElementById('game');
+const resetBtn = document.getElementById('resetBtn');
+const scoreDisplay = document.getElementById('score');
+const levelDisplay = document.getElementById('level');
+const timerDisplay = document.getElementById('timer');
+const completionMessage = document.getElementById('completionMessage');
+const flipSound = document.getElementById('flipSound');
+const matchSound = document.getElementById('matchSound');
+const failSound = document.getElementById('failSound');
+const funnyGuy = document.getElementById('funnyGuy');
+
+let level = 1;
+let matches = 0;
+let firstCard = null;
+let secondCard = null;
+let lockBoard = false;
+let timer;
+let timeLeft;
+
+const symbols = ['🍀','🌸','🌼','🌞','🌙','⭐','🌹','🌻','🍎','🍓','🍒','🍇','🍉','🍌','🍍'];
+
+function shuffle(array){
+    for(let i=array.length-1;i>0;i--){
+        const j = Math.floor(Math.random()*(i+1));
+        [array[i], array[j]] = [array[j], array[i]];
+    }
+    return array;
+}
+
+function generateCards(level){
+    let pairs = Math.min(level + 3, symbols.length);
+    let selected = symbols.slice(0, pairs);
+    return shuffle([...selected, ...selected]);
+}
+
+function createBoard(){
+    clearInterval(timer);
+    gameContainer.innerHTML = '';
+    matches = 0;
+    scoreDisplay.textContent = `Matches: ${matches}`;
+    levelDisplay.textContent = `Level: ${level}`;
+    completionMessage.style.display = 'none';
+    hideFunnyGuy();
+
+    const cardsArray = generateCards(level);
+    cardsArray.forEach(symbol=>{
+        const card = document.createElement('div');
+        card.classList.add('card');
+        card.textContent = symbol;
+        card.addEventListener('click', flipCard);
+        gameContainer.appendChild(card);
+    });
+
+    timeLeft = Math.max(60 - (level-1)*5, 20);
+    timerDisplay.textContent = `Time Left: ${timeLeft}s`;
+    timer = setInterval(()=>{
+        timeLeft--;
+        timerDisplay.textContent = `Time Left: ${timeLeft}s`;
+        if(timeLeft <= 0){
+            clearInterval(timer);
+            failSound.play();
+            showFunnyGuy();
+            setTimeout(createBoard, 3000);
+        }
+    },1000);
+}
+
+function flipCard(){
+    if(lockBoard) return;
+    if(this === firstCard) return;
+    flipSound.play();
+    this.classList.add('flipped');
+    if(!firstCard){ firstCard = this; return; }
+    secondCard = this;
+    lockBoard = true;
+    checkMatch();
+}
+
+function checkMatch(){
+    if(firstCard.textContent === secondCard.textContent){
+        matches++;
+        scoreDisplay.textContent = `Matches: ${matches}`;
+        matchSound.play();
+        resetCards();
+        if(matches === gameContainer.children.length / 2){
+            clearInterval(timer);
+            completionMessage.style.display = 'block';
+            setTimeout(()=>{ level++; createBoard(); },1500);
+        }
+    } else {
+        setTimeout(()=>{
+            firstCard.classList.remove('flipped');
+            secondCard.classList.remove('flipped');
+            resetCards();
+        },800);
+    }
+}
+
+function resetCards(){ [firstCard, secondCard] = [null, null]; lockBoard = false; }
+function showFunnyGuy(){ funnyGuy.classList.add('show'); setTimeout(hideFunnyGuy, 2500); }
+function hideFunnyGuy(){ funnyGuy.classList.remove('show'); }
+
+resetBtn.addEventListener('click', ()=>{ level=1; createBoard(); });
+createBoard();
+</script>
+</body>
+</html>
